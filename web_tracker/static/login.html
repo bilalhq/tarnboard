@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="auth-page">
+  <main class="auth-card">
+    <img id="authLogo" class="auth-logo" src="/branding/logo" alt="" hidden>
+    <h1 id="authTitle">Sign in</h1>
+    <p id="authIntro" class="auth-intro"></p>
+    <p id="authError" class="form-error" role="alert" hidden></p>
+
+    <form id="loginForm" class="auth-form" hidden>
+      <label>Username<input id="loginUsername" autocomplete="username" required autofocus></label>
+      <label>Password<input id="loginPassword" type="password" autocomplete="current-password" required></label>
+      <button type="submit" class="primary full">Sign in</button>
+      <p class="auth-hint">Forgot your password? Ask an admin to reset it.</p>
+    </form>
+
+    <form id="setupForm" class="auth-form" hidden>
+      <label>Setup code<input id="setupCode" autocomplete="off" required placeholder="Shown in the server window"></label>
+      <label>Your name<input id="setupDisplayName" autocomplete="name" required maxlength="80"></label>
+      <label>Username<input id="setupUsername" autocomplete="username" required maxlength="40"
+        pattern="[A-Za-z0-9][A-Za-z0-9._\-]{1,39}" title="2-40 letters, digits, dot, dash or underscore"></label>
+      <label>Password<input id="setupPassword" type="password" autocomplete="new-password" required minlength="10"></label>
+      <label>Repeat password<input id="setupPassword2" type="password" autocomplete="new-password" required minlength="10"></label>
+      <button type="submit" class="primary full">Create admin account</button>
+    </form>
+  </main>
+  <script src="/static/common.js"></script>
+  <script src="/static/login.js"></script>
+</body>
+</html>

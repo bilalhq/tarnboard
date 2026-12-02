@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Task Tracker</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <img id="brandLogo" src="/branding/logo" alt="" hidden>
+        <div id="brandName" class="brand-name"></div>
+      </div>
+      <div class="identity">
+        <div class="muted">Signed in as</div>
+        <div id="currentUserName" class="identity-name"></div>
+        <div id="currentUserRole" class="identity-role"></div>
+        <div class="identity-actions">
+          <button id="changePasswordBtn" type="button">Change password</button>
+          <button id="signOutBtn" type="button">Sign out</button>
+        </div>
+      </div>
+      <button id="newTaskBtn" class="primary full" hidden>New task</button>
+      <nav class="views" aria-label="Task views">
+        <button class="view active" data-view="all">All tasks <span id="countAll">0</span></button>
+        <button class="view" data-view="mine">My tasks <span id="countMine">0</span></button>
+        <button class="view" data-view="unassigned">Unassigned <span id="countUnassigned">0</span></button>
+        <button class="view" data-view="archive">Archive <span id="countArchived">0</span></button>
+      </nav>
+      <button id="manageUsersBtn" class="full" type="button" hidden>Manage users</button>
+      <div class="server-card">
+        <div id="syncState" class="sync live">Connecting...</div>
+        <div id="appVersion" class="version"></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h1>Task Board</h1>
+        </div>
+        <div class="top-actions">
+          <button id="refreshBtn" type="button">Refresh</button>
+          <button id="newTaskBtnTop" class="primary" type="button" hidden>New task</button>
+        </div>
+      </header>
+
+      <section class="metrics" id="metrics"></section>
+
+      <section class="toolbar">
+        <input id="searchInput" type="search" placeholder="Search title, description, assignee" aria-label="Search tasks">
+        <select id="assigneeFilter" aria-label="Filter by assignee"></select>
+        <div class="display-toggle" role="group" aria-label="Display mode">
+          <button class="display-option active" data-display="detailed" type="button">Detailed</button>
+          <button class="display-option" data-display="compact" type="button">Compact</button>
+        </div>
+      </section>
+
+      <section class="board" id="board"></section>
+    </main>
+  </div>
+
+  <dialog id="taskDialog">
+    <form method="dialog" id="taskForm" class="task-form">
+      <div class="dialog-head">
+        <h2 id="dialogTitle">New task</h2>
+        <button type="button" id="closeDialog" class="icon-btn" aria-label="Close">x</button>
+      </div>
+      <p id="dialogError" class="form-error" role="alert" hidden></p>
+      <label>Title<input id="taskTitle" required maxlength="180"></label>
+      <div class="form-grid">
+        <label>Status<select id="taskStatus"></select></label>
+        <label>Priority<select id="taskPriority"></select></label>
+        <label>Assignee<select id="taskAssignee"></select></label>
+      </div>
+      <label>Description<textarea id="taskDescription" rows="6" maxlength="10000"></textarea></label>
+      <div class="dialog-actions">
+        <button type="button" id="archiveTaskBtn" class="danger">Archive</button>
+        <span></span>
+        <button type="button" id="cancelDialog">Cancel</button>
+        <button type="submit" id="saveTaskBtn" class="primary">Save task</button>
+      </div>
+      <section class="activity">
+        <h3>Activity</h3>
+        <div id="activityLog" class="activity-log"></div>
+      </section>
+    </form>
+  </dialog>
+
+  <dialog id="passwordDialog">
+    <form id="passwordForm" class="task-form">
+      <div class="dialog-head">
+        <h2>Change password</h2>
+        <button type="button" id="closePasswordDialog" class="icon-btn" aria-label="Close">x</button>
+      </div>
+      <p id="passwordNotice" class="form-notice" hidden>Your password was set by an admin. Choose your own password to continue.</p>
+      <p id="passwordError" class="form-error" role="alert" hidden></p>
+      <label>Current password<input id="currentPassword" type="password" autocomplete="current-password" required></label>
+      <label>New password<input id="newPassword" type="password" autocomplete="new-password" required minlength="10"></label>
+      <label>Repeat new password<input id="newPassword2" type="password" autocomplete="new-password" required minlength="10"></label>
+      <div class="dialog-actions simple">
+        <span></span>
+        <button type="submit" class="primary">Change password</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="usersDialog" class="wide">
+    <div class="task-form">
+      <div class="dialog-head">
+        <h2>Users</h2>
+        <button type="button" id="closeUsersDialog" class="icon-btn" aria-label="Close">x</button>
+      </div>
+      <p id="usersError" class="form-error" role="alert" hidden></p>
+      <div id="tempPasswordBox" class="temp-password" hidden>
+        <div id="tempPasswordText"></div>
+        <code id="tempPasswordValue"></code>
+        <div class="hint">Give this to them directly. It is shown only once, and they must change it when they sign in.</div>
+      </div>
+      <div class="users-table-wrap">
+        <table class="users-table">
+          <thead>
+            <tr><th>Name</th><th>Username</th><th>Role</th><th>Can create tasks</th><th>Status</th><th></th></tr>
+          </thead>
+          <tbody id="usersTableBody"></tbody>
+        </table>
+      </div>
+      <form id="addUserForm" class="add-user">
+        <h3>Add user</h3>
+        <div class="form-grid four">
+          <label>Name<input id="newUserDisplayName" required maxlength="80"></label>
+          <label>Username<input id="newUserUsername" required maxlength="40" autocomplete="off"
+            pattern="[A-Za-z0-9][A-Za-z0-9._\-]{1,39}" title="2-40 letters, digits, dot, dash or underscore"></label>
+          <label>Role<select id="newUserRole"><option value="member">Member</option><option value="admin">Admin</option></select></label>
+          <label class="check"><input id="newUserCanCreate" type="checkbox"> Can create tasks</label>
+        </div>
+        <div class="dialog-actions simple">
+          <span class="hint">A temporary password is generated for the new user.</span>
+          <button type="submit" class="primary">Add user</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="alert" hidden></div>
+
+  <script src="/static/common.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

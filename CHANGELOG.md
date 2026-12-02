@@ -1,0 +1,11 @@
+# Changelog
+
+## 1.0.0
+
+First public release.
+
+- Board and compact views, drag-and-drop between columns, priorities, assignees, search and filters.
+- Archive with locked tasks and a full activity log per task.
+- Live updates across browsers (Server-Sent Events) and edit-conflict detection.
+- User accounts with admin and member roles, first-run setup code, temporary passwords.
+- Daily SQLite backups, rotating server log, health check endpoint, optional HTTPS.
