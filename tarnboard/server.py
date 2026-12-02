@@ -32,6 +32,7 @@ SESSION_COOKIE = "tarn_session"
 CSRF_HEADER = "X-Requested-With"
 CSRF_VALUE = "Tarnboard"
 MAX_BODY_BYTES = 64 * 1024
+DRAIN_LIMIT_BYTES = 1024 * 1024
 MAX_CONNECTIONS = 256
 MAX_EVENT_STREAMS = 200
 MAX_EVENT_STREAMS_PER_USER = 10
@@ -438,7 +439,6 @@ class WebRequestHandler(BaseHTTPRequestHandler):
         except ValueError:
             raise ApiError(HTTPStatus.BAD_REQUEST, "Invalid Content-Length.") from None
         if length > MAX_BODY_BYTES:
-            self.close_connection = True
             raise ApiError(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "Request is too large.")
         if length <= 0:
             self._body_read = True
@@ -455,6 +455,32 @@ class WebRequestHandler(BaseHTTPRequestHandler):
             raise ApiError(HTTPStatus.BAD_REQUEST, "Expected a JSON object.")
         return data
 
+    def _discard_body(self) -> None:
+        """Read an unused request body before replying.
+
+        Left unread, it would be parsed as the next request on this connection (request smuggling). Closing the
+        connection instead is not enough either: closing a socket with unread data makes the OS send a reset,
+        which can destroy the response before the client reads it. So bodies of a sane size are read and dropped;
+        anything larger ends the connection.
+        """
+        self._body_read = True
+        try:
+            length = int(self.headers.get("Content-Length") or "0")
+        except ValueError:
+            length = -1
+        if 0 <= length <= DRAIN_LIMIT_BYTES:
+            try:
+                remaining = length
+                while remaining > 0:
+                    chunk = self.rfile.read(min(remaining, 65536))
+                    if not chunk:
+                        break
+                    remaining -= len(chunk)
+                return
+            except OSError:
+                pass
+        self.close_connection = True
+
     def end_headers(self) -> None:
         for name, value in SECURITY_HEADERS.items():
             self.send_header(name, value)
@@ -464,13 +490,13 @@ class WebRequestHandler(BaseHTTPRequestHandler):
 
     def _send_bytes(self, payload: bytes, content_type: str, status: HTTPStatus = HTTPStatus.OK,
                     cache: str = "no-store", cookies: list[str] | None = None) -> None:
+        if self.command == "POST" and not self._body_read:
+            self._discard_body()
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(payload)))
         self.send_header("Cache-Control", cache)
-        if self.command == "POST" and not self._body_read:
-            # An unread body would be parsed as the next request on this connection, so end it.
-            self.close_connection = True
+        if self.close_connection:
             self.send_header("Connection", "close")
         for cookie in cookies or []:
             self.send_header("Set-Cookie", cookie)

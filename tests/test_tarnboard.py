@@ -377,8 +377,13 @@ class ServerTests(unittest.TestCase):
         conn.request("POST", "/api/tasks", body=smuggled, headers={"Content-Type": "application/json"})
         response = conn.getresponse()
         self.assertEqual(response.status, 403)
-        self.assertEqual(response.getheader("Connection"), "close")
         response.read()
+        # The rejected body was discarded, so the next request on the same connection is answered normally
+        # (without the session cookie it gets 401; a smuggled request would have been answered as part of the first).
+        conn.request("GET", "/api/state")
+        follow_up = conn.getresponse()
+        self.assertEqual(follow_up.status, 401)
+        follow_up.read()
         conn.close()
 
     def test_bad_requests(self) -> None:
