@@ -12,7 +12,7 @@ Security fixes are made for the latest release.
 
 ## Security model
 
-Task Tracker is built for a trusted internal network (an office LAN or VPN), run by an admin who controls the
+Tarnboard is built for a trusted internal network (an office LAN or VPN), run by an admin who controls the
 server machine. It is not designed to be exposed directly to the internet.
 
 What it protects against:

@@ -1,22 +1,42 @@
-# Task Tracker
+# Tarnboard
 
-A self-hosted task board for teams. One PC runs the server; everyone else opens it in a browser on the same network.
-It works fully offline: Python's standard library only, no npm packages, CDN files or internet access.
+**A private task board for small teams that runs entirely on your local network.**
+Air-gapped, no internet, no cloud, no accounts with anyone, no tracking.
 
-Features: board and compact views, drag-and-drop between columns, priorities, assignees, search and filters,
-`My tasks` / `Unassigned` / Archive views, a full activity log per task, live updates across browsers,
-edit-conflict detection, user accounts with roles, and automatic daily backups.
+One computer runs Tarnboard; everyone else on the same network opens it in a browser. Your tasks never leave the
+building: there is nothing to sign up for, no telemetry, no update checks, and nothing is loaded from outside the
+server, not even fonts. It works on a network with no internet connection at all.
+
+- **Fully offline.** Python's standard library only: no packages to install, no npm, no CDN, no build step.
+- **Private by design.** All data stays in one SQLite file on your server, with daily backups next to it.
+- **Built for small teams.** Board and compact views, drag-and-drop between columns, priorities, assignees,
+  search and filters, `My tasks` / `Unassigned` / Archive views, and a full activity log on every task.
+- **Live.** Changes appear in everyone's browser immediately; if two people edit the same task, nobody's work is
+  silently overwritten.
+- **Secure.** User accounts with admin and member roles, hashed passwords, rate-limited sign-in, strict browser
+  security headers and optional HTTPS. See [SECURITY.md](SECURITY.md).
 
 ## Requirements
 
 - Windows, macOS or Linux
 - Python 3.10 or newer
+- Any modern browser on the other computers. Nothing is installed on them.
+
+## Installing on an air-gapped network
+
+Tarnboard has no dependencies, so the only things to carry across are:
+
+1. A Python installer for the server's operating system (from python.org), if Python is not already there.
+2. This repository as a ZIP file (**Code > Download ZIP** on GitHub, or `git archive`).
+
+Unpack the ZIP on the server and follow the quick start below. No `pip install` is needed. Tarnboard never tries to
+reach the internet, so it behaves the same with or without a connection.
 
 ## Quick start
 
 1. Optional: copy `config.example.ini` to `config.ini` and adjust it (port, host names, data folder, HTTPS,
    name, logo).
-2. Start the server: double-click `run_web_server.bat` (Windows) or run `python -m web_tracker serve`.
+2. Start the server: double-click `start_tarnboard.bat` (Windows) or run `python -m tarnboard serve`.
 3. The window prints the address and, on the very first start, a **setup code** (also written to the log).
 4. Open the address, enter the setup code, and create the first admin account.
 5. As admin, open **Manage users** to add your team. Each new user gets a temporary password,
@@ -36,7 +56,7 @@ On Windows, allow Python through the firewall on private networks when asked.
   `Name (inactive)`; they cannot be given new tasks. Reactivating restores everything.
 - There is always at least one active admin; admins cannot remove their own admin access.
 - Locked out? An admin can reset the password in **Manage users**. If no admin can sign in, run on the server:
-  `python -m web_tracker reset-password <username>` (or `create-admin <username>`).
+  `python -m tarnboard reset-password <username>` (or `create-admin <username>`).
 - Ten failed sign-ins for an account or from one address block further attempts for 15 minutes.
 
 ## Data and backups
@@ -45,13 +65,13 @@ Everything lives in the data folder (default `data/` next to the app):
 
 | Path | Contents |
 | --- | --- |
-| `data/task_tracker.db` | The SQLite database |
+| `data/tarnboard.db` | The SQLite database |
 | `data/backups/` | One copy per day, taken before the day's first change; the last 30 are kept |
 | `data/logs/tracker.log` | Server log (sign-ins, admin actions, errors); rotates at 5 MB |
 
-- To take a backup at any time, even while the server runs: `python -m web_tracker backup D:\backups\tracker.db`.
-- To restore: stop the server, copy a backup over `data/task_tracker.db`, delete any `task_tracker.db-wal` and
-  `task_tracker.db-shm` next to it, and start the server again.
+- To take a backup at any time, even while the server runs: `python -m tarnboard backup D:\backups\tracker.db`.
+- To restore: stop the server, copy a backup over `data/tarnboard.db`, delete any `tarnboard.db-wal` and
+  `tarnboard.db-shm` next to it, and start the server again.
 - Keep the data folder on a disk that is itself backed up; daily backups on the same disk do not survive a disk failure.
 
 ## Security
@@ -71,22 +91,22 @@ Read [SECURITY.md](SECURITY.md) for the full security model. In short:
 
 ## Running it permanently
 
-**Linux (systemd).** Create `/etc/systemd/system/task-tracker.service`, then run
-`systemctl enable --now task-tracker`:
+**Linux (systemd).** Create `/etc/systemd/system/tarnboard.service`, then run
+`systemctl enable --now tarnboard`:
 
 ```ini
 [Unit]
-Description=Task Tracker
+Description=Tarnboard
 After=network.target
 
 [Service]
-User=tasktracker
-WorkingDirectory=/opt/task-tracker
-ExecStart=/usr/bin/python3 -m web_tracker serve
+User=tarnboard
+WorkingDirectory=/opt/tarnboard
+ExecStart=/usr/bin/python3 -m tarnboard serve
 Restart=on-failure
 NoNewPrivileges=true
 ProtectSystem=strict
-ReadWritePaths=/opt/task-tracker/data
+ReadWritePaths=/opt/tarnboard/data
 
 [Install]
 WantedBy=multi-user.target
@@ -94,10 +114,10 @@ WantedBy=multi-user.target
 
 **Windows.** To start the server automatically, create a Task Scheduler task:
 
-- Trigger: **At startup**. Action: start `run_web_server.bat`, "Start in" set to the app folder.
+- Trigger: **At startup**. Action: start `start_tarnboard.bat`, "Start in" set to the app folder.
 - Select **Run whether user is logged on or not**.
 
-Or use a service wrapper such as NSSM: `nssm install TaskTracker "C:\path\to\python.exe" "-m web_tracker serve"`
+Or use a service wrapper such as NSSM: `nssm install Tarnboard "C:\path\to\python.exe" "-m tarnboard serve"`
 with the app folder as the working directory. The server stops cleanly on Ctrl+C or a service stop signal.
 
 Health check for monitoring (no sign-in needed): `GET /healthz` returns `{"ok": true, "version": "..."}`.
@@ -105,14 +125,14 @@ Health check for monitoring (no sign-in needed): `GET /healthz` returns `{"ok": 
 ## Command line
 
 ```text
-python -m web_tracker [--config FILE] serve [--port N]   Run the server (default command)
-python -m web_tracker create-admin <username>             Create an admin account (asks for a password)
-python -m web_tracker reset-password <username>           Print a new temporary password for an account
-python -m web_tracker backup <file>                       Write a consistent copy of the database
-python -m web_tracker --version
+python -m tarnboard [--config FILE] serve [--port N]   Run the server (default command)
+python -m tarnboard create-admin <username>             Create an admin account (asks for a password)
+python -m tarnboard reset-password <username>           Print a new temporary password for an account
+python -m tarnboard backup <file>                       Write a consistent copy of the database
+python -m tarnboard --version
 ```
 
-After `pip install .` the same commands are available as `task-tracker`.
+After `pip install .` the same commands are available as `tarnboard`.
 
 ## Development
 
@@ -123,7 +143,7 @@ python -m unittest discover -s tests -t .
 ```
 
 The schema version is stored in the database (`PRAGMA user_version`); add new migrations to `MIGRATIONS` in
-`web_tracker/store.py`. The server refuses to open a database written by a newer version.
+`tarnboard/store.py`. The server refuses to open a database written by a newer version.
 
 ## License
 

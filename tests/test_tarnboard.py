@@ -20,10 +20,10 @@ from unittest import mock
 
 logging.disable(logging.WARNING)  # Expected warnings (failed sign-ins etc.) would clutter the output.
 
-from web_tracker import auth
-from web_tracker.config import Settings, load_settings
-from web_tracker.server import MAX_EVENT_STREAMS_PER_USER, WebTaskServer
-from web_tracker.store import ConflictError, TaskStore, ValidationError
+from tarnboard import auth
+from tarnboard.config import Settings, load_settings
+from tarnboard.server import MAX_EVENT_STREAMS_PER_USER, WebTaskServer
+from tarnboard.store import ConflictError, TaskStore, ValidationError
 
 PASSWORD = "correct horse battery"
 
@@ -198,16 +198,16 @@ class Client:
             payload = json.dumps(body or {}).encode()
             all_headers["Content-Type"] = "application/json"
             if csrf:
-                all_headers["X-Requested-With"] = "TaskTracker"
+                all_headers["X-Requested-With"] = "Tarnboard"
         conn.request(method, path, body=payload, headers=all_headers)
         response = conn.getresponse()
         raw = response.read()
         response_headers = {k.lower(): v for k, v in response.getheaders()}
         conn.close()
         set_cookie = response_headers.get("set-cookie", "")
-        if set_cookie.startswith("tt_session="):
+        if set_cookie.startswith("tarn_session="):
             value = set_cookie.split(";")[0]
-            self.cookie = "" if value == "tt_session=" else value
+            self.cookie = "" if value == "tarn_session=" else value
         try:
             data = json.loads(raw) if raw else {}
         except json.JSONDecodeError:
@@ -294,7 +294,7 @@ class ServerTests(unittest.TestCase):
         self.assertIn("SameSite=Strict", headers["set-cookie"])
         self.assertIn("default-src 'self'", headers["content-security-policy"])
         self.assertEqual(headers["x-frame-options"], "DENY")
-        self.assertEqual(headers["server"].split()[0], "TaskTracker")
+        self.assertEqual(headers["server"].split()[0], "Tarnboard")
 
     def test_login_logout_and_throttle(self) -> None:
         admin = self.setup_admin()
@@ -385,12 +385,12 @@ class ServerTests(unittest.TestCase):
         admin = self.setup_admin()
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
         conn.request("POST", "/api/tasks", body=b"{not json", headers={
-            "Cookie": admin.cookie, "X-Requested-With": "TaskTracker", "Content-Type": "application/json"})
+            "Cookie": admin.cookie, "X-Requested-With": "Tarnboard", "Content-Type": "application/json"})
         self.assertEqual(conn.getresponse().status, 400)
         conn.close()
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
         conn.request("POST", "/api/tasks", body=b"x" * (65 * 1024), headers={
-            "Cookie": admin.cookie, "X-Requested-With": "TaskTracker", "Content-Type": "application/json"})
+            "Cookie": admin.cookie, "X-Requested-With": "Tarnboard", "Content-Type": "application/json"})
         self.assertEqual(conn.getresponse().status, 413)
         conn.close()
         self.assertEqual(admin.post("/api/tasks/" + "0" * 32, {"title": "x"})[0], 404)
@@ -445,7 +445,7 @@ class ServerTests(unittest.TestCase):
                 self.assertTrue(400 <= status < 500, status)
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
         conn.request("POST", "/api/tasks", body=b"[" * 60000, headers={
-            "Cookie": admin.cookie, "X-Requested-With": "TaskTracker", "Content-Type": "application/json"})
+            "Cookie": admin.cookie, "X-Requested-With": "Tarnboard", "Content-Type": "application/json"})
         self.assertEqual(conn.getresponse().status, 400)
         conn.close()
 
@@ -527,12 +527,12 @@ class HttpsTests(unittest.TestCase):
             conn = http.client.HTTPSConnection("localhost", self.port, context=self.context, timeout=5)
             conn.request("POST", "/api/setup", body=json.dumps({
                 "setup_code": self.server.setup_code, "username": "admin", "display_name": "A", "password": PASSWORD,
-            }), headers={"Content-Type": "application/json", "X-Requested-With": "TaskTracker"})
+            }), headers={"Content-Type": "application/json", "X-Requested-With": "Tarnboard"})
             response = conn.getresponse()
             cookie = response.getheader("Set-Cookie")
             response.read()
             conn.close()
-        self.assertTrue(cookie.startswith("__Host-tt_session="), cookie)
+        self.assertTrue(cookie.startswith("__Host-tarn_session="), cookie)
         self.assertIn("Secure", cookie)
 
 

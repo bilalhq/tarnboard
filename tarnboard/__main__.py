@@ -1,4 +1,4 @@
-"""Command line: `python -m web_tracker [serve|create-admin|reset-password|backup] [--config FILE]`."""
+"""Command line: `python -m tarnboard [serve|create-admin|reset-password|backup] [--config FILE]`."""
 
 from __future__ import annotations
 
@@ -13,18 +13,18 @@ import threading
 import time
 from pathlib import Path
 
-from web_tracker import __version__, auth
-from web_tracker.config import Settings, load_settings
-from web_tracker.store import TaskStore, ValidationError
+from tarnboard import __version__, auth
+from tarnboard.config import Settings, load_settings
+from tarnboard.store import TaskStore, ValidationError
 
 
-log = logging.getLogger("web_tracker")
+log = logging.getLogger("tarnboard")
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="task-tracker", description="Self-hosted team task tracker.")
+    parser = argparse.ArgumentParser(prog="tarnboard", description="Private task board for small teams; runs entirely on your local network.")
     parser.add_argument("--config", type=Path, help="Path to config.ini (default: config.ini next to the app).")
-    parser.add_argument("--version", action="version", version=f"Task Tracker {__version__}")
+    parser.add_argument("--version", action="version", version=f"Tarnboard {__version__}")
     commands = parser.add_subparsers(dest="command")
     serve = commands.add_parser("serve", help="Run the web server (the default).")
     serve.add_argument("--port", type=int, help="Override the configured port.")
@@ -74,7 +74,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def serve_forever(settings: Settings) -> int:
-    from web_tracker.server import WebTaskServer
+    from tarnboard.server import WebTaskServer
 
     configure_logging(settings, console=True)
     if hasattr(sys.stdout, "reconfigure"):

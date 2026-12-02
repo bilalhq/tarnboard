@@ -19,18 +19,18 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlparse
 
-from web_tracker import __version__, auth
-from web_tracker.config import Settings
-from web_tracker.store import ConflictError, NotFoundError, TaskStore, ValidationError
+from tarnboard import __version__, auth
+from tarnboard.config import Settings
+from tarnboard.store import ConflictError, NotFoundError, TaskStore, ValidationError
 
 
 log = logging.getLogger(__name__)
-access_log = logging.getLogger("web_tracker.access")
+access_log = logging.getLogger("tarnboard.access")
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
-SESSION_COOKIE = "tt_session"
+SESSION_COOKIE = "tarn_session"
 CSRF_HEADER = "X-Requested-With"
-CSRF_VALUE = "TaskTracker"
+CSRF_VALUE = "Tarnboard"
 MAX_BODY_BYTES = 64 * 1024
 MAX_CONNECTIONS = 256
 MAX_EVENT_STREAMS = 200
@@ -176,7 +176,7 @@ class WebTaskServer(ThreadingHTTPServer):
 
 class WebRequestHandler(BaseHTTPRequestHandler):
     server: WebTaskServer
-    server_version = "TaskTracker"
+    server_version = "Tarnboard"
 
     def version_string(self) -> str:
         return self.server_version  # No Python version: nothing for a scanner to fingerprint.

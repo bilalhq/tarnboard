@@ -22,13 +22,13 @@ class Settings:
     allowed_hosts: tuple[str, ...] = ()
     tls_cert: Path | None = None
     tls_key: Path | None = None
-    app_name: str = "Task Tracker"
+    app_name: str = "Tarnboard"
     logo: Path | None = None
     log_level: str = "INFO"
 
     @property
     def db_path(self) -> Path:
-        return self.data_dir / "task_tracker.db"
+        return self.data_dir / "tarnboard.db"
 
     @property
     def backup_dir(self) -> Path:

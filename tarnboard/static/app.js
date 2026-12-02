@@ -6,7 +6,7 @@ const state = {
   tasks: [],
   me: null,
   view: "all",
-  displayMode: localStorage.getItem("taskTrackerDisplayMode") || "detailed",
+  displayMode: localStorage.getItem("tarnboardDisplayMode") || "detailed",
   editingId: "",
   editingUpdatedAt: null,
   draggingId: "",
@@ -85,7 +85,7 @@ function bindEvents() {
     button.classList.toggle("active", button.dataset.display === state.displayMode);
     button.addEventListener("click", () => {
       state.displayMode = button.dataset.display || "detailed";
-      localStorage.setItem("taskTrackerDisplayMode", state.displayMode);
+      localStorage.setItem("tarnboardDisplayMode", state.displayMode);
       document.querySelectorAll(".display-option").forEach((item) => item.classList.toggle("active", item === button));
       renderBoard();
     });
@@ -171,7 +171,7 @@ function applyState(data) {
 }
 
 function applyApp(app) {
-  const name = app.name || "Task Tracker";
+  const name = app.name || "Tarnboard";
   document.title = name;
   els.brandName.textContent = name;
   els.brandLogo.alt = name;

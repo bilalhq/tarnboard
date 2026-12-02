@@ -11,7 +11,7 @@ import uuid
 from pathlib import Path
 from typing import Any, Callable
 
-from web_tracker import auth
+from tarnboard import auth
 
 
 log = logging.getLogger(__name__)
@@ -122,7 +122,7 @@ class TaskStore:
         version = self.db.execute("PRAGMA user_version").fetchone()[0]
         if version > len(MIGRATIONS):
             raise RuntimeError(
-                f"{self.path} was created by a newer version of Task Tracker (schema {version}). Upgrade the app."
+                f"{self.path} was created by a newer version of Tarnboard (schema {version}). Upgrade the app."
             )
         for number in range(version, len(MIGRATIONS)):
             if number > 0:

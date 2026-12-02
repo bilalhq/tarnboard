@@ -19,7 +19,7 @@ async function initAuth() {
     location.replace("/");
     return;
   }
-  const appName = status.app?.name || "Task Tracker";
+  const appName = status.app?.name || "Tarnboard";
   document.title = status.needs_setup ? `Set up ${appName}` : `Sign in - ${appName}`;
   authEls.logo.hidden = !status.app?.has_logo;
   authEls.logo.alt = appName;

@@ -10,7 +10,7 @@ data/
 certs/
 
 # Files from older versions
-task_tracker.db*
-task_tracker_data.json*
+tarnboard.db*
+tarnboard_data.json*
 backups/
 user_ip_map.txt

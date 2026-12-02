@@ -10,7 +10,7 @@ async function apiPost(path, body = {}) {
     method: "POST",
     credentials: "same-origin",
     // The server rejects writes without this header; browsers never add it to cross-site requests.
-    headers: { "Content-Type": "application/json", "X-Requested-With": "TaskTracker" },
+    headers: { "Content-Type": "application/json", "X-Requested-With": "Tarnboard" },
     body: JSON.stringify(body),
   });
   return handleResponse(response);

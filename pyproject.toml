@@ -3,14 +3,14 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "task-tracker"
+name = "tarnboard"
 dynamic = ["version"]
-description = "Self-hosted, offline team task board with accounts, live updates and daily backups."
+description = "A private task board for small teams that runs entirely on your local network: air-gapped, no internet, no cloud."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 dependencies = []
-keywords = ["task tracker", "kanban", "self-hosted", "offline", "team"]
+keywords = ["task tracker", "kanban", "self-hosted", "offline", "air-gapped", "privacy", "small teams", "lan"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Environment :: Web Environment",
@@ -22,13 +22,13 @@ classifiers = [
 ]
 
 [project.scripts]
-task-tracker = "web_tracker.__main__:main"
+tarnboard = "tarnboard.__main__:main"
 
 [tool.setuptools]
-packages = ["web_tracker"]
+packages = ["tarnboard"]
 
 [tool.setuptools.dynamic]
-version = { attr = "web_tracker.__version__" }
+version = { attr = "tarnboard.__version__" }
 
 [tool.setuptools.package-data]
-web_tracker = ["static/*"]
+tarnboard = ["static/*"]
