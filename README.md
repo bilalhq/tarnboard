@@ -1,3 +1,15 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/bilalhq/tarnboard/main/docs/banner.svg" alt="Tarnboard: a private task board for small teams that runs entirely on your local network" width="100%">
+</p>
+
+<p align="center">
+  <a href="https://github.com/bilalhq/tarnboard/actions/workflows/tests.yml"><img src="https://github.com/bilalhq/tarnboard/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/bilalhq/tarnboard/releases/latest"><img src="https://img.shields.io/github/v/release/bilalhq/tarnboard" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/python-3.10%2B-4f46e5" alt="Python 3.10+">
+  <img src="https://img.shields.io/badge/dependencies-none-22a06b" alt="No dependencies">
+  <a href="https://github.com/bilalhq/tarnboard/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-6366f1" alt="MIT license"></a>
+</p>
+
 # Tarnboard
 
 **A private task board for small teams that runs entirely on your local network.**
@@ -22,15 +34,29 @@ server, not even fonts. It works on a network with no internet connection at all
 - Python 3.10 or newer
 - Any modern browser on the other computers. Nothing is installed on them.
 
-## Installing on an air-gapped network
+## Download
 
-Tarnboard has no dependencies, so the only things to carry across are:
+Every [release](https://github.com/bilalhq/tarnboard/releases/latest) has two files:
 
-1. A Python installer for the server's operating system (from python.org), if Python is not already there.
-2. This repository as a ZIP file (**Code > Download ZIP** on GitHub, or `git archive`).
+| File | Use it when |
+| --- | --- |
+| `tarnboard-<version>.zip` | You want a folder to unpack and run. Best for air-gapped servers. |
+| `tarnboard-<version>-py3-none-any.whl` | You prefer installing with pip, which works offline from this one file. |
 
-Unpack the ZIP on the server and follow the quick start below. No `pip install` is needed. Tarnboard never tries to
-reach the internet, so it behaves the same with or without a connection.
+Tarnboard has no dependencies. Each release lists SHA-256 checksums, so you can verify the files after carrying them
+across.
+
+### Installing on an air-gapped network
+
+Carry across a Python installer for the server's operating system (from python.org), if Python is not already
+there, and one of the release files above. Then either:
+
+- **ZIP:** unpack it and follow the quick start below. Nothing needs installing.
+- **Wheel:** run `python -m pip install tarnboard-<version>-py3-none-any.whl`, then run `tarnboard serve` from the
+  folder that should hold `config.ini` and `data/` (or set `TARNBOARD_HOME` to that folder).
+
+On a machine with internet access, `pip install tarnboard` also works once the package is on PyPI.
+Tarnboard never tries to reach the internet, so it behaves the same with or without a connection.
 
 ## Quick start
 
@@ -67,7 +93,7 @@ Everything lives in the data folder (default `data/` next to the app):
 | --- | --- |
 | `data/tarnboard.db` | The SQLite database |
 | `data/backups/` | One copy per day, taken before the day's first change; the last 30 are kept |
-| `data/logs/tracker.log` | Server log (sign-ins, admin actions, errors); rotates at 5 MB |
+| `data/logs/tarnboard.log` | Server log (sign-ins, admin actions, errors); rotates at 5 MB |
 
 - To take a backup at any time, even while the server runs: `python -m tarnboard backup D:\backups\tracker.db`.
 - To restore: stop the server, copy a backup over `data/tarnboard.db`, delete any `tarnboard.db-wal` and
@@ -132,7 +158,7 @@ python -m tarnboard backup <file>                       Write a consistent copy 
 python -m tarnboard --version
 ```
 
-After `pip install .` the same commands are available as `tarnboard`.
+When installed with pip, the same commands are available as `tarnboard`, for example `tarnboard serve`.
 
 ## Development
 

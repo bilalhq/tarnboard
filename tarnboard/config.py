@@ -3,11 +3,26 @@
 from __future__ import annotations
 
 import configparser
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
 
-ROOT = Path(__file__).resolve().parent.parent
+def _home() -> Path:
+    """The folder that holds config.ini and data/.
+
+    TARNBOARD_HOME wins if set. A downloaded copy keeps them next to the app; a copy installed with pip
+    (which lives in site-packages) uses the folder it is started from.
+    """
+    if os.environ.get("TARNBOARD_HOME"):
+        return Path(os.environ["TARNBOARD_HOME"]).expanduser().resolve()
+    source_root = Path(__file__).resolve().parent.parent
+    if (source_root / "start_tarnboard.bat").exists() or (source_root / "pyproject.toml").exists():
+        return source_root
+    return Path.cwd()
+
+
+ROOT = _home()
 DEFAULT_CONFIG_FILE = ROOT / "config.ini"
 
 

@@ -131,7 +131,7 @@ def configure_logging(settings: Settings, console: bool) -> None:
     settings.log_dir.mkdir(parents=True, exist_ok=True)
     formatter = logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
     file_handler = logging.handlers.RotatingFileHandler(
-        settings.log_dir / "tracker.log", maxBytes=5 * 1024 * 1024, backupCount=5, encoding="utf-8"
+        settings.log_dir / "tarnboard.log", maxBytes=5 * 1024 * 1024, backupCount=5, encoding="utf-8"
     )
     file_handler.setFormatter(formatter)
     handlers: list[logging.Handler] = [file_handler]

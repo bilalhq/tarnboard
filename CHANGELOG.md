@@ -9,3 +9,4 @@ First public release.
 - Live updates across browsers (Server-Sent Events) and edit-conflict detection.
 - User accounts with admin and member roles, first-run setup code, temporary passwords.
 - Daily SQLite backups, rotating server log, health check endpoint, optional HTTPS.
+- Runs from an unpacked ZIP or as a pip-installed `tarnboard` command; `TARNBOARD_HOME` chooses the data folder.

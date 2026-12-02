@@ -10,6 +10,7 @@ import queue
 import re
 import secrets
 import socket
+import socketserver
 import ssl
 import threading
 from http import HTTPStatus
@@ -116,9 +117,11 @@ class WebTaskServer(ThreadingHTTPServer):
         self.login_throttle = auth.LoginThrottle()
         self.connection_slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
         self.allowed_hosts = {"localhost", *settings.allowed_hosts}
-        for name in (socket.gethostname(), socket.getfqdn()):
-            if name:
-                self.allowed_hosts.add(name.lower())
+        # Only the local computer name: no DNS lookups, which can stall for a long time on a network without DNS.
+        hostname = socket.gethostname().lower()
+        if hostname:
+            short = hostname.split(".")[0]
+            self.allowed_hosts.update({hostname, short, f"{short}.local"})
         # Whoever starts the server sees this code; it stops a stranger on the network from claiming the admin account.
         self.setup_code = _new_setup_code() if store.needs_setup() else ""
         if settings.https:
@@ -128,6 +131,12 @@ class WebTaskServer(ThreadingHTTPServer):
             # The handshake must run in the connection's own thread (on first read), not in accept():
             # otherwise one client that connects and stays silent would stall the whole server.
             self.socket = context.wrap_socket(self.socket, server_side=True, do_handshake_on_connect=False)
+
+    def server_bind(self) -> None:
+        # http.server's version calls socket.getfqdn() on the listen address: a DNS lookup that can stall for
+        # minutes on a network without DNS. Nothing here uses the fully qualified name.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = str(self.server_address[0]), int(self.server_address[1])
 
     def process_request(self, request, client_address) -> None:
         if not self.connection_slots.acquire(blocking=False):

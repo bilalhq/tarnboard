@@ -408,6 +408,20 @@ class ServerTests(unittest.TestCase):
         status, _, headers = anon.get("/static/app.js")
         self.assertEqual((status, headers["content-type"]), (200, "text/javascript; charset=utf-8"))
 
+    def test_startup_does_no_dns_lookups(self) -> None:
+        # Air-gapped networks often have no DNS server; a lookup at startup could stall for minutes.
+        settings = Settings(host="127.0.0.1", port=0, data_dir=Path(self.tmp.name) / "second", logo=None)
+        store = TaskStore(settings.db_path)
+        refuse = mock.Mock(side_effect=AssertionError("DNS lookup during startup"))
+        try:
+            with mock.patch.multiple(socket, getfqdn=refuse, gethostbyname=refuse, gethostbyaddr=refuse,
+                                     getaddrinfo=refuse):
+                server = WebTaskServer(settings, store)
+            server.server_close()
+        finally:
+            store.close()
+        self.assertIn(socket.gethostname().lower(), server.allowed_hosts)
+
     def test_unknown_host_refused(self) -> None:
         admin = self.setup_admin()
         self.assertEqual(admin.get("/api/state", headers={"Host": "evil.example"})[0], 421)

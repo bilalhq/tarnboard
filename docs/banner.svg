@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400" role="img" aria-labelledby="title desc">
+  <title id="title">Tarnboard</title>
+  <desc id="desc">A private task board for small teams that runs entirely on your local network. Air-gapped, no internet, no cloud, zero dependencies.</desc>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0c0d24"/>
+      <stop offset="1" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <linearGradient id="lake" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b1950"/>
+      <stop offset="1" stop-color="#0a0a1c"/>
+    </linearGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.35"/>
+      <stop offset="0.7" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="shore" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="0.42" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="0.58" stop-color="#fff" stop-opacity="1"/>
+    </linearGradient>
+    <mask id="lakeMask">
+      <rect x="0" y="288" width="1280" height="112" fill="url(#shore)"/>
+    </mask>
+    <mask id="reflectionMask">
+      <rect x="0" y="288" width="1280" height="112" fill="url(#fade)"/>
+    </mask>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#6366f1" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#6366f1" stop-opacity="0"/>
+    </radialGradient>
+    <g id="scene">
+      <!-- mountains -->
+      <polygon points="610,288 700,215 760,250 860,108 940,175 1020,62 1110,160 1180,96 1280,176 1280,288" fill="#272466"/>
+      <polygon points="650,288 745,238 805,258 885,206 965,240 1065,192 1155,230 1235,198 1280,212 1280,288" fill="#312e81"/>
+      <polygon points="1020,62 1046,90 1030,86 1018,98 1005,86 996,90" fill="#e0e2fc" opacity="0.6"/>
+      <polygon points="860,108 882,130 868,127 857,137 846,126 840,128" fill="#e0e2fc" opacity="0.5"/>
+      <polygon points="1180,96 1200,113 1188,111 1178,120 1168,110" fill="#e0e2fc" opacity="0.5"/>
+      <!-- board -->
+      <g transform="translate(850 112)">
+        <rect width="380" height="176" rx="14" fill="#f8f8ff" opacity="0.96"/>
+        <rect width="380" height="30" rx="14" fill="#e0e2fc"/>
+        <rect y="16" width="380" height="14" fill="#e0e2fc"/>
+        <circle cx="18" cy="15" r="4.5" fill="#a5a8f5"/>
+        <circle cx="33" cy="15" r="4.5" fill="#a5a8f5"/>
+        <circle cx="48" cy="15" r="4.5" fill="#a5a8f5"/>
+        <g font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#4338ca">
+          <text x="18" y="50">TODO</text>
+          <text x="140" y="50">IN PROGRESS</text>
+          <text x="262" y="50">DONE</text>
+        </g>
+        <g fill="#ffffff" stroke="#d6d8fb">
+          <rect x="14" y="60" width="106" height="44" rx="7"/>
+          <rect x="14" y="112" width="106" height="44" rx="7"/>
+          <rect x="136" y="60" width="106" height="44" rx="7"/>
+          <rect x="258" y="60" width="106" height="44" rx="7"/>
+          <rect x="258" y="112" width="106" height="44" rx="7"/>
+        </g>
+        <g fill="#c7cafa">
+          <rect x="24" y="72" width="70" height="7" rx="3.5"/>
+          <rect x="24" y="86" width="48" height="6" rx="3"/>
+          <rect x="24" y="124" width="62" height="7" rx="3.5"/>
+          <rect x="24" y="138" width="40" height="6" rx="3"/>
+          <rect x="146" y="72" width="78" height="7" rx="3.5"/>
+          <rect x="146" y="86" width="44" height="6" rx="3"/>
+          <rect x="268" y="72" width="66" height="7" rx="3.5"/>
+          <rect x="268" y="86" width="50" height="6" rx="3"/>
+          <rect x="268" y="124" width="74" height="7" rx="3.5"/>
+          <rect x="268" y="138" width="36" height="6" rx="3"/>
+        </g>
+        <circle cx="108" cy="94" r="5" fill="#64748b"/>
+        <circle cx="108" cy="146" r="5" fill="#64748b"/>
+        <circle cx="230" cy="94" r="5" fill="#6366f1"/>
+        <circle cx="352" cy="94" r="5" fill="#22a06b"/>
+        <circle cx="352" cy="146" r="5" fill="#22a06b"/>
+        <!-- a card being dragged from Todo to In Progress -->
+        <g transform="translate(150 118) rotate(-4)">
+          <rect width="106" height="44" rx="7" fill="#ffffff" stroke="#6366f1" stroke-width="2"/>
+          <rect x="10" y="12" width="70" height="7" rx="3.5" fill="#a5a8f5"/>
+          <rect x="10" y="26" width="46" height="6" rx="3" fill="#c7cafa"/>
+        </g>
+      </g>
+    </g>
+  </defs>
+
+  <rect width="1280" height="400" fill="url(#sky)"/>
+  <ellipse cx="1040" cy="190" rx="300" ry="150" fill="url(#glow)"/>
+
+  <!-- stars -->
+  <g fill="#e0e2fc">
+    <circle cx="690" cy="48" r="1.4" opacity="0.8"/>
+    <circle cx="760" cy="96" r="1" opacity="0.6"/>
+    <circle cx="905" cy="40" r="1.6" opacity="0.9"/>
+    <circle cx="1100" cy="58" r="1.2" opacity="0.7"/>
+    <circle cx="1230" cy="30" r="1.5" opacity="0.8"/>
+    <circle cx="1245" cy="118" r="1" opacity="0.5"/>
+    <circle cx="640" cy="130" r="1" opacity="0.5"/>
+    <circle cx="560" cy="34" r="1.2" opacity="0.6"/>
+  </g>
+
+  <use href="#scene"/>
+
+  <!-- the tarn: still water with the scene reflected -->
+  <rect x="0" y="288" width="1280" height="112" fill="url(#lake)" mask="url(#lakeMask)"/>
+  <g mask="url(#reflectionMask)">
+    <use href="#scene" transform="translate(0 576) scale(1 -1)"/>
+  </g>
+  <g stroke="#a5a8f5" stroke-linecap="round" opacity="0.35">
+    <line x1="760" y1="306" x2="860" y2="306" stroke-width="1.5"/>
+    <line x1="930" y1="322" x2="1080" y2="322" stroke-width="1.5"/>
+    <line x1="1120" y1="312" x2="1210" y2="312" stroke-width="1.5"/>
+    <line x1="840" y1="344" x2="920" y2="344" stroke-width="1"/>
+    <line x1="1010" y1="362" x2="1150" y2="362" stroke-width="1"/>
+  </g>
+
+  <!-- mark + wordmark -->
+  <g transform="translate(80 54)">
+    <rect width="60" height="60" rx="14" fill="#4f46e5"/>
+    <polygon points="10,38 24,20 32,30 40,16 52,38" fill="#ffffff"/>
+    <rect x="10" y="43" width="42" height="3.5" rx="1.75" fill="#c7cafa"/>
+    <rect x="16" y="50" width="30" height="3" rx="1.5" fill="#a5a8f5"/>
+  </g>
+  <text x="76" y="198" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="86" font-weight="800" fill="#ffffff" letter-spacing="-1.5">Tarnboard</text>
+  <g font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="25" fill="#c7cafa">
+    <text x="80" y="244">A private task board for small teams that</text>
+    <text x="80" y="276">runs entirely on your local network.</text>
+  </g>
+
+  <!-- chips -->
+  <g font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#e0e2fc" text-anchor="middle">
+    <rect x="80" y="304" width="120" height="34" rx="17" fill="#312e81" stroke="#6366f1"/>
+    <text x="140" y="326">Air-gapped</text>
+    <rect x="212" y="304" width="126" height="34" rx="17" fill="#312e81" stroke="#6366f1"/>
+    <text x="275" y="326">No internet</text>
+    <rect x="350" y="304" width="104" height="34" rx="17" fill="#312e81" stroke="#6366f1"/>
+    <text x="402" y="326">No cloud</text>
+    <rect x="466" y="304" width="180" height="34" rx="17" fill="#312e81" stroke="#6366f1"/>
+    <text x="556" y="326">Zero dependencies</text>
+  </g>
+</svg>

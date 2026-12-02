@@ -1,0 +1,99 @@
+name: release
+
+# Push a tag like v1.2.3 (matching tarnboard/__init__.py) to build and publish a release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check the tag matches the version
+        run: |
+          version=$(python -c "import tarnboard; print(tarnboard.__version__)")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match tarnboard.__version__ ($version)"; exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Run tests
+        run: python -m unittest discover -s tests -t .
+      - name: Build wheel and source package
+        run: |
+          python -m pip install --upgrade build
+          python -m build --outdir dist
+      - name: Build the unpack-and-run ZIP
+        run: |
+          mkdir -p release
+          git archive --format=zip --prefix="tarnboard-$VERSION/" -o "release/tarnboard-$VERSION.zip" "$GITHUB_REF_NAME"
+          cp dist/* release/
+          cd release && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-packages
+          path: dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: release/
+
+  github-release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: release/
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          # Release notes: this version's section of CHANGELOG.md, then the checksums.
+          awk -v v="## $version" '$0==v{on=1;next} /^## /{on=0} on' CHANGELOG.md > notes.md
+          {
+            echo
+            echo "### Downloads"
+            echo
+            echo "- \`tarnboard-$version.zip\`: unpack and run. Best for air-gapped servers."
+            echo "- \`tarnboard-$version-py3-none-any.whl\`: \`python -m pip install\` it, offline if needed."
+            echo
+            echo "### SHA-256 checksums"
+            echo
+            echo '```'
+            cat release/SHA256SUMS.txt
+            echo '```'
+          } >> notes.md
+          gh release create "$GITHUB_REF_NAME" release/* --title "Tarnboard $version" --notes-file notes.md --verify-tag
+
+  pypi:
+    # Off until a maintainer sets up PyPI trusted publishing and sets the repository variable PUBLISH_TO_PYPI=true.
+    if: vars.PUBLISH_TO_PYPI == 'true'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/tarnboard/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-packages
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

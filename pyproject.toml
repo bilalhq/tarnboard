@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,27 +8,34 @@ dynamic = ["version"]
 description = "A private task board for small teams that runs entirely on your local network: air-gapped, no internet, no cloud."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = []
 keywords = ["task tracker", "kanban", "self-hosted", "offline", "air-gapped", "privacy", "small teams", "lan"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Environment :: Web Environment",
     "Intended Audience :: End Users/Desktop",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
     "Topic :: Office/Business :: Groupware",
 ]
+
+[project.urls]
+Homepage = "https://github.com/bilalhq/tarnboard"
+Changelog = "https://github.com/bilalhq/tarnboard/blob/main/CHANGELOG.md"
+Issues = "https://github.com/bilalhq/tarnboard/issues"
+Security = "https://github.com/bilalhq/tarnboard/security/policy"
 
 [project.scripts]
 tarnboard = "tarnboard.__main__:main"
 
 [tool.setuptools]
-packages = ["tarnboard"]
+packages = ["tarnboard", "tarnboard.static"]
 
 [tool.setuptools.dynamic]
 version = { attr = "tarnboard.__version__" }
 
 [tool.setuptools.package-data]
-tarnboard = ["static/*"]
+"tarnboard.static" = ["*"]
