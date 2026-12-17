@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
 - Tasks have an optional project and an optional deadline. Cards show both; deadlines turn amber when they are
   two days away or less and red when they are overdue, until the task is done.
