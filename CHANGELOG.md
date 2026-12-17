@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
 
 - Projects are now a list you manage. Use **Projects** in the sidebar to add a project before any task uses it, or
   to rename one: every task in it follows, and each task's activity log records the rename. Adding and renaming
