@@ -8,6 +8,7 @@ import sqlite3
 import threading
 import time
 import uuid
+from datetime import date
 from pathlib import Path
 from typing import Any, Callable
 
@@ -22,6 +23,8 @@ ROLES = ("admin", "member")
 TITLE_MAX = 180
 DESCRIPTION_MAX = 10_000
 DISPLAY_NAME_MAX = 80
+PROJECT_MAX = 80
+DEADLINE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 USERNAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{1,39}$")
 SESSION_REFRESH_SECONDS = 15 * 60
 MAX_ID = 2**31 - 1
@@ -75,12 +78,16 @@ MIGRATIONS: tuple[str, ...] = (
     );
     CREATE INDEX task_logs_task_id ON task_logs(task_id, id);
     """,
+    """
+    ALTER TABLE tasks ADD COLUMN project TEXT NOT NULL DEFAULT '';
+    ALTER TABLE tasks ADD COLUMN deadline TEXT;
+    """,
 )
 
 USER_COLUMNS = ("id", "username", "display_name", "role", "can_create", "active", "must_change_password", "created_at")
 TASK_COLUMNS = (
     "id", "title", "description", "status", "priority", "assignee_id", "created_at", "created_by",
-    "updated_at", "modified_by", "archived", "archived_at", "archived_by",
+    "updated_at", "modified_by", "archived", "archived_at", "archived_by", "project", "deadline",
 )
 
 
@@ -125,8 +132,8 @@ class TaskStore:
                 f"{self.path} was created by a newer version of Tarnboard (schema {version}). Upgrade the app."
             )
         for number in range(version, len(MIGRATIONS)):
-            if number > 0:
-                self._backup_if_due()
+            if number == version > 0:
+                self._backup_if_due()  # once, before upgrading a database that already holds data
             with self._transaction():
                 for statement in MIGRATIONS[number].split(";"):
                     if statement.strip():
@@ -364,6 +371,8 @@ class TaskStore:
                 "archived": False,
                 "archived_at": None,
                 "archived_by": "",
+                "project": values.get("project", ""),
+                "deadline": values.get("deadline"),
             }
             self._backup_if_due()
             with self._transaction():
@@ -459,6 +468,21 @@ class TaskStore:
                     if not row[0]:
                         raise ValidationError("Inactive users cannot be assigned new tasks.")
                 values["assignee_id"] = assignee_id
+        if "project" in fields:
+            project = " ".join(_text(fields["project"], "Project").split())
+            if len(project) > PROJECT_MAX:
+                raise ValidationError(f"Project must be at most {PROJECT_MAX} characters.")
+            values["project"] = project
+        if "deadline" in fields:
+            deadline = _text(fields["deadline"], "Deadline").strip()
+            if deadline:
+                try:
+                    if not DEADLINE_RE.match(deadline):
+                        raise ValueError
+                    date.fromisoformat(deadline)
+                except ValueError:
+                    raise ValidationError("Deadline must be a date in the form YYYY-MM-DD.") from None
+            values["deadline"] = deadline or None
         return values
 
     def _describe_changes(self, current: dict[str, Any], values: dict[str, Any]) -> list[str]:
@@ -475,6 +499,15 @@ class TaskStore:
             messages.append(
                 f"Assignee changed from {self._user_label(current['assignee_id'])} "
                 f"to {self._user_label(values['assignee_id'])}."
+            )
+        if "project" in values and values["project"] != current["project"]:
+            messages.append(
+                f"Project changed from {current['project'] or 'No project'} to {values['project'] or 'No project'}."
+            )
+        if "deadline" in values and values["deadline"] != current["deadline"]:
+            messages.append(
+                f"Deadline changed from {current['deadline'] or 'No deadline'} "
+                f"to {values['deadline'] or 'No deadline'}."
             )
         return messages
 

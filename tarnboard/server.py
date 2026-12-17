@@ -597,7 +597,7 @@ def _new_setup_code() -> str:
 
 
 def _task_fields(data: dict[str, Any]) -> dict[str, Any]:
-    allowed = ("title", "description", "status", "priority", "assignee_id", "base_updated_at")
+    allowed = ("title", "description", "status", "priority", "assignee_id", "project", "deadline", "base_updated_at")
     return {key: data[key] for key in allowed if key in data}
 
 

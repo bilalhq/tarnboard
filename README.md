@@ -22,7 +22,7 @@ server, not even fonts. It works on a network with no internet connection at all
 - **Fully offline.** Python's standard library only: no packages to install, no npm, no CDN, no build step.
 - **Private by design.** All data stays in one SQLite file on your server, with daily backups next to it.
 - **Built for small teams.** Board and compact views, drag-and-drop between columns, priorities, assignees,
-  search and filters, `My tasks` / `Unassigned` / Archive views, and a full activity log on every task.
+  projects, deadlines, search and filters, `My tasks` / `Unassigned` / Archive views, and a full activity log on every task.
 - **Live.** Changes appear in everyone's browser immediately; if two people edit the same task, nobody's work is
   silently overwritten.
 - **Secure.** User accounts with admin and member roles, hashed passwords, rate-limited sign-in, strict browser

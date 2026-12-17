@@ -51,7 +51,8 @@
       <section class="metrics" id="metrics"></section>
 
       <section class="toolbar">
-        <input id="searchInput" type="search" placeholder="Search title, description, assignee" aria-label="Search tasks">
+        <input id="searchInput" type="search" placeholder="Search title, description, project, assignee" aria-label="Search tasks">
+        <select id="projectFilter" aria-label="Filter by project"></select>
         <select id="assigneeFilter" aria-label="Filter by assignee"></select>
         <div class="display-toggle" role="group" aria-label="Display mode">
           <button class="display-option active" data-display="detailed" type="button">Detailed</button>
@@ -76,6 +77,12 @@
         <label>Priority<select id="taskPriority"></select></label>
         <label>Assignee<select id="taskAssignee"></select></label>
       </div>
+      <div class="form-grid two">
+        <label>Project<input id="taskProject" maxlength="80" list="projectOptions" autocomplete="off"
+          placeholder="No project"></label>
+        <label>Deadline<input id="taskDeadline" type="date"></label>
+      </div>
+      <datalist id="projectOptions"></datalist>
       <label>Description<textarea id="taskDescription" rows="6" maxlength="10000"></textarea></label>
       <div class="dialog-actions">
         <button type="button" id="archiveTaskBtn" class="danger">Archive</button>

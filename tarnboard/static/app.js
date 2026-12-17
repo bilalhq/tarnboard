@@ -31,6 +31,7 @@ const els = {
   metrics: $("#metrics"),
   searchInput: $("#searchInput"),
   assigneeFilter: $("#assigneeFilter"),
+  projectFilter: $("#projectFilter"),
   board: $("#board"),
   taskDialog: $("#taskDialog"),
   taskForm: $("#taskForm"),
@@ -44,6 +45,9 @@ const els = {
   taskPriority: $("#taskPriority"),
   taskAssignee: $("#taskAssignee"),
   taskDescription: $("#taskDescription"),
+  taskProject: $("#taskProject"),
+  taskDeadline: $("#taskDeadline"),
+  projectOptions: $("#projectOptions"),
   activityLog: $("#activityLog"),
   dialogError: $("#dialogError"),
   passwordDialog: $("#passwordDialog"),
@@ -92,6 +96,7 @@ function bindEvents() {
   });
   els.searchInput.addEventListener("input", render);
   els.assigneeFilter.addEventListener("change", render);
+  els.projectFilter.addEventListener("change", render);
   els.refreshBtn.addEventListener("click", refresh);
   els.newTaskBtn.addEventListener("click", () => openTaskDialog());
   els.newTaskBtnTop.addEventListener("click", () => openTaskDialog());
@@ -226,6 +231,19 @@ function renderFilters() {
   els.assigneeFilter.innerHTML = options.map(([value, label]) =>
     `<option value="${escapeHtml(value)}" ${value === current ? "selected" : ""}>${escapeHtml(label)}</option>`
   ).join("");
+  // Project values are prefixed so a project can never collide with the two built-in choices.
+  const projectChoices = [["all", "All projects"], ["none", "No project"],
+    ...projectNames().map((name) => [`p:${name}`, name])];
+  const currentProject = projectChoices.some(([value]) => value === els.projectFilter.value) ? els.projectFilter.value : "all";
+  els.projectFilter.innerHTML = projectChoices.map(([value, label]) =>
+    `<option value="${escapeHtml(value)}" ${value === currentProject ? "selected" : ""}>${escapeHtml(label)}</option>`
+  ).join("");
+  els.projectOptions.innerHTML = projectNames(true).map((name) => `<option value="${escapeHtml(name)}"></option>`).join("");
+}
+
+function projectNames(activeOnly = false) {
+  const names = new Set(state.tasks.filter((task) => task.project && !(activeOnly && task.archived)).map((task) => task.project));
+  return [...names].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
 }
 
 function renderCounts() {
@@ -310,7 +328,11 @@ function renderTask(task) {
         </div>
       </div>
       <div class="task-meta">
-        <span class="pill priority-pill">${escapeHtml(task.priority)}</span>
+        <div class="pill-row">
+          <span class="pill priority-pill">${escapeHtml(task.priority)}</span>
+          ${projectPill(task)}
+          ${deadlinePill(task)}
+        </div>
         <span class="pill assignee">${escapeHtml(assigneeLabel(task))}</span>
         ${locked ? `<span class="locked-note">Archived and locked</span>` : statusSelect(task)}
       </div>
@@ -331,10 +353,40 @@ function renderCompactTask(task) {
       </div>
       <span class="pill">${escapeHtml(task.status)}</span>
       <span class="pill priority-pill">${escapeHtml(task.priority)}</span>
+      <span class="compact-extra">${projectPill(task)}${deadlinePill(task)}</span>
       <span class="pill assignee">${escapeHtml(assigneeLabel(task))}</span>
       ${locked ? `<span class="locked-note">Archived</span>` : statusSelect(task)}
     </article>
   `;
+}
+
+function projectPill(task) {
+  return task.project ? `<span class="pill project-pill" title="Project">${escapeHtml(task.project)}</span>` : "";
+}
+
+function deadlinePill(task) {
+  if (!task.deadline) return "";
+  const days = daysUntil(task.deadline);
+  const open = !task.archived && task.status !== "Done";
+  let urgency = "";
+  let note = "";
+  if (open && days < 0) [urgency, note] = ["overdue", ` (${-days} day${days === -1 ? "" : "s"} overdue)`];
+  else if (open && days === 0) [urgency, note] = ["due-soon", " (today)"];
+  else if (open && days <= 2) urgency = "due-soon";
+  return `<span class="pill deadline-pill ${urgency}" title="Deadline">Due ${escapeHtml(formatDay(task.deadline))}${note}</span>`;
+}
+
+// Deadlines are calendar dates, so compare them with today's local date rather than a timestamp.
+function daysUntil(isoDate) {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const now = new Date();
+  return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+}
+
+function formatDay(isoDate) {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const sameYear = y === new Date().getFullYear();
+  return new Date(y, m - 1, d).toLocaleDateString([], { year: sameYear ? undefined : "numeric", month: "short", day: "numeric" });
 }
 
 function bindTaskInteractions() {
@@ -396,15 +448,18 @@ function endDrag() {
 function filteredTasks() {
   const search = els.searchInput.value.trim().toLowerCase();
   const assignee = els.assigneeFilter.value || "all";
+  const project = els.projectFilter.value || "all";
   return state.tasks.filter((task) => {
     if ((state.view === "archive") !== task.archived) return false;
     if (state.view === "mine" && task.assignee_id !== state.me?.id) return false;
     if (state.view === "unassigned" && task.assignee_id != null) return false;
     if (assignee === "unassigned" && task.assignee_id != null) return false;
     if (assignee !== "all" && assignee !== "unassigned" && String(task.assignee_id) !== assignee) return false;
+    if (project === "none" && task.project) return false;
+    if (project.startsWith("p:") && task.project !== project.slice(2)) return false;
     if (!search) return true;
     const logText = (task.logs || []).map((log) => `${log.user} ${log.message}`).join(" ");
-    const haystack = `${task.title} ${task.description} ${task.status} ${task.priority} ${assigneeLabel(task)} ${task.modified_by} ${logText}`;
+    const haystack = `${task.title} ${task.description} ${task.status} ${task.priority} ${task.project || ""} ${assigneeLabel(task)} ${task.modified_by} ${logText}`;
     return haystack.toLowerCase().includes(search);
   });
 }
@@ -424,6 +479,8 @@ function openTaskDialog(task = null) {
   els.taskStatus.value = task?.status || statuses[0];
   els.taskPriority.value = task?.priority || "Normal";
   els.taskDescription.value = task?.description || "";
+  els.taskProject.value = task ? task.project || "" : projectFilterValue();
+  els.taskDeadline.value = task?.deadline || "";
   const selected = task ? task.assignee_id : state.me?.id;
   const options = [["", "Unassigned"]];
   state.users.forEach((user) => {
@@ -433,12 +490,19 @@ function openTaskDialog(task = null) {
   els.taskAssignee.innerHTML = options.map(([value, label]) =>
     `<option value="${escapeHtml(value)}" ${value === String(selected ?? "") ? "selected" : ""}>${escapeHtml(label)}</option>`
   ).join("");
-  [els.taskTitle, els.taskStatus, els.taskPriority, els.taskAssignee, els.taskDescription].forEach((field) => {
+  [els.taskTitle, els.taskStatus, els.taskPriority, els.taskAssignee, els.taskProject, els.taskDeadline,
+    els.taskDescription].forEach((field) => {
     field.disabled = archived;
   });
   renderActivity(task);
   els.taskDialog.showModal();
   if (!archived) els.taskTitle.focus();
+}
+
+// A new task starts in the project the board is filtered to, which is usually the one being worked on.
+function projectFilterValue() {
+  const value = els.projectFilter.value || "";
+  return value.startsWith("p:") ? value.slice(2) : "";
 }
 
 function renderActivity(task) {
@@ -463,6 +527,8 @@ async function saveTask(event) {
     priority: els.taskPriority.value,
     assignee_id: els.taskAssignee.value ? Number(els.taskAssignee.value) : null,
     description: els.taskDescription.value,
+    project: els.taskProject.value,
+    deadline: els.taskDeadline.value || null,
   };
   els.saveTaskBtn.disabled = true;
   try {
