@@ -23,7 +23,7 @@ logging.disable(logging.WARNING)  # Expected warnings (failed sign-ins etc.) wou
 from tarnboard import auth
 from tarnboard.config import Settings, load_settings
 from tarnboard.server import MAX_EVENT_STREAMS_PER_USER, WebTaskServer
-from tarnboard.store import MIGRATIONS, ConflictError, TaskStore, ValidationError
+from tarnboard.store import MIGRATIONS, ConflictError, NotFoundError, TaskStore, ValidationError
 
 PASSWORD = "correct horse battery"
 
@@ -123,36 +123,66 @@ class StoreTests(unittest.TestCase):
 
     def test_project_and_deadline(self) -> None:
         task = self.store.create_task({"title": "a"}, self.admin)
-        self.assertEqual((task["project"], task["deadline"]), ("", None))
-        task = self.store.create_task({"title": "b", "project": "  Website   redesign ", "deadline": "2027-03-01"},
-                                      self.admin)
+        self.assertEqual((task["project_id"], task["project"], task["deadline"]), (None, "", None))
+        site = self.store.create_project("  Website   redesign ", self.admin)
+        launch = self.store.create_project("Launch", self.admin)
+        self.assertEqual(site["name"], "Website redesign")
+        task = self.store.create_task({"title": "b", "project_id": site["id"], "deadline": "2027-03-01"}, self.admin)
         self.assertEqual((task["project"], task["deadline"]), ("Website redesign", "2027-03-01"))
-        updated = self.store.update_task(task["id"], {"project": "Launch", "deadline": "2027-04-15"}, self.bob)
+        updated = self.store.update_task(task["id"], {"project_id": launch["id"], "deadline": "2027-04-15"}, self.bob)
         self.assertEqual((updated["project"], updated["deadline"]), ("Launch", "2027-04-15"))
-        cleared = self.store.update_task(task["id"], {"project": "", "deadline": None}, self.bob)
-        self.assertEqual((cleared["project"], cleared["deadline"]), ("", None))
+        cleared = self.store.update_task(task["id"], {"project_id": None, "deadline": None}, self.bob)
+        self.assertEqual((cleared["project_id"], cleared["deadline"]), (None, None))
         messages = [log["message"] for log in self.store.snapshot()["tasks"][0]["logs"]]
         self.assertIn("Project changed from Website redesign to Launch.", messages)
         self.assertIn("Deadline changed from 2027-03-01 to 2027-04-15.", messages)
         self.assertIn("Project changed from Launch to No project.", messages)
         self.assertIn("Deadline changed from 2027-04-15 to No deadline.", messages)
-        for bad in ({"title": "a", "project": "x" * 81}, {"title": "a", "project": 5},
+        for bad in ({"title": "a", "project_id": 999}, {"title": "a", "project_id": "1"},
+                    {"title": "a", "project_id": True}, {"title": "a", "project_id": 2**40},
                     {"title": "a", "deadline": "2027-02-30"}, {"title": "a", "deadline": "tomorrow"},
                     {"title": "a", "deadline": "2027-1-5"}, {"title": "a", "deadline": 20270105}):
             with self.subTest(bad=bad), self.assertRaises(ValidationError):
                 self.store.create_task(bad, self.admin)
 
-    def test_upgrades_version_one_database(self) -> None:
+    def test_add_and_rename_projects(self) -> None:
+        ops = self.store.create_project("Ops", self.admin)
+        self.store.create_project("Launch", self.admin)
+        task = self.store.create_task({"title": "a", "project_id": ops["id"]}, self.admin)
+        for bad in ("", "   ", "x" * 81, 5, "ops", "LAUNCH"):
+            with self.subTest(bad=bad), self.assertRaises(ValidationError):
+                self.store.create_project(bad, self.admin)
+        renamed = self.store.rename_project(ops["id"], "Operations", self.bob)
+        self.assertEqual(renamed, {"id": ops["id"], "name": "Operations"})
+        moved = self.store.get_task(task["id"])
+        self.assertEqual(moved["project"], "Operations")
+        self.assertEqual(moved["updated_at"], task["updated_at"])  # an open editor is not put in conflict
+        self.assertEqual(self.store.snapshot()["tasks"][0]["logs"][-1]["message"], "Project Ops renamed to Operations.")
+        self.assertEqual(self.store.rename_project(ops["id"], "OPERATIONS", self.bob)["name"], "OPERATIONS")
+        with self.assertRaises(ValidationError):
+            self.store.rename_project(ops["id"], "launch", self.bob)
+        with self.assertRaises(NotFoundError):
+            self.store.rename_project(999, "Nope", self.bob)
+        self.assertEqual([p["name"] for p in self.store.snapshot()["projects"]], ["Launch", "OPERATIONS"])
+
+    def test_upgrades_older_databases(self) -> None:
         path = Path(self.tmp.name) / "old.db"
         with contextlib.closing(sqlite3.connect(path)) as db:
-            db.executescript(MIGRATIONS[0])
-            db.execute("PRAGMA user_version = 1")
-            db.execute("INSERT INTO tasks (id, title, status, priority, created_at, created_by, updated_at, "
-                       "modified_by) VALUES ('t1', 'Old', 'Todo', 'Normal', 0, 'x', 0, 'x')")
+            db.executescript(MIGRATIONS[0] + MIGRATIONS[1])
+            db.execute("PRAGMA user_version = 2")
+            for task_id, project in (("t1", ""), ("t2", "Website"), ("t3", "website"), ("t4", "Launch")):
+                db.execute("INSERT INTO tasks (id, title, status, priority, created_at, created_by, updated_at, "
+                           "modified_by, project) VALUES (?, 'Old', 'Todo', 'Normal', 0, 'x', 0, 'x', ?)",
+                           (task_id, project))
             db.commit()
         store = TaskStore(path)
         try:
-            self.assertEqual((store.get_task("t1")["project"], store.get_task("t1")["deadline"]), ("", None))
+            projects = {task["id"]: task["project"] for task in store.snapshot()["tasks"]}
+            self.assertEqual(projects["t1"], "")
+            self.assertEqual(projects["t4"], "Launch")
+            self.assertEqual(projects["t2"], projects["t3"])  # spellings differing only in case become one project
+            self.assertEqual(len(store.list_projects()), 2)
+            self.assertIsNone(store.get_task("t1")["deadline"])
         finally:
             store.close()
 
@@ -399,10 +429,29 @@ class ServerTests(unittest.TestCase):
 
     def test_project_and_deadline_over_api(self) -> None:
         admin = self.setup_admin()
-        status, data, _ = admin.post("/api/tasks", {"title": "x", "project": "Ops", "deadline": "2027-01-31"})
+        status, data, _ = admin.post("/api/projects", {"name": "Ops"})
+        self.assertEqual(status, 200, data)
+        ops = data["project"]
+        self.assertEqual(data["state"]["projects"], [ops])
+        status, data, _ = admin.post("/api/tasks", {"title": "x", "project_id": ops["id"], "deadline": "2027-01-31"})
         self.assertEqual(status, 200)
         self.assertEqual((data["task"]["project"], data["task"]["deadline"]), ("Ops", "2027-01-31"))
         self.assertEqual(admin.post("/api/tasks", {"title": "y", "deadline": "31/01/2027"})[0], 400)
+        self.assertEqual(admin.post("/api/projects", {"name": "ops"})[0], 400)
+        status, data, _ = admin.post(f"/api/projects/{ops['id']}", {"name": "Operations"})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["state"]["tasks"][0]["project"], "Operations")
+        self.assertEqual(admin.post("/api/projects/999", {"name": "Z"})[0], 404)
+
+    def test_only_task_creators_manage_projects(self) -> None:
+        admin = self.setup_admin()
+        member, _ = self.add_user(admin, "member1")
+        creator, _ = self.add_user(admin, "creator1", can_create=True)
+        self.assertEqual(member.post("/api/projects", {"name": "X"})[0], 403)
+        status, data, _ = creator.post("/api/projects", {"name": "X"})
+        self.assertEqual(status, 200)
+        self.assertEqual(member.post(f"/api/projects/{data['project']['id']}", {"name": "Y"})[0], 403)
+        self.assertEqual(creator.post(f"/api/projects/{data['project']['id']}", {"name": "Y"})[0], 200)
 
     def test_conflict_returns_409(self) -> None:
         admin = self.setup_admin()

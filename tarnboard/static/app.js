@@ -4,6 +4,7 @@ let priorities = ["Low", "Normal", "High", "Critical"];
 const state = {
   users: [],
   tasks: [],
+  projects: [],
   me: null,
   view: "all",
   displayMode: localStorage.getItem("tarnboardDisplayMode") || "detailed",
@@ -47,7 +48,13 @@ const els = {
   taskDescription: $("#taskDescription"),
   taskProject: $("#taskProject"),
   taskDeadline: $("#taskDeadline"),
-  projectOptions: $("#projectOptions"),
+  manageProjectsBtn: $("#manageProjectsBtn"),
+  projectsDialog: $("#projectsDialog"),
+  closeProjectsDialog: $("#closeProjectsDialog"),
+  projectsError: $("#projectsError"),
+  projectsList: $("#projectsList"),
+  addProjectForm: $("#addProjectForm"),
+  newProjectName: $("#newProjectName"),
   activityLog: $("#activityLog"),
   dialogError: $("#dialogError"),
   passwordDialog: $("#passwordDialog"),
@@ -97,6 +104,9 @@ function bindEvents() {
   els.searchInput.addEventListener("input", render);
   els.assigneeFilter.addEventListener("change", render);
   els.projectFilter.addEventListener("change", render);
+  els.manageProjectsBtn.addEventListener("click", openProjectsDialog);
+  els.closeProjectsDialog.addEventListener("click", () => els.projectsDialog.close());
+  els.addProjectForm.addEventListener("submit", addProject);
   els.refreshBtn.addEventListener("click", refresh);
   els.newTaskBtn.addEventListener("click", () => openTaskDialog());
   els.newTaskBtnTop.addEventListener("click", () => openTaskDialog());
@@ -164,6 +174,7 @@ function handleAuthError(error) {
 function applyState(data) {
   state.users = data.users || [];
   state.tasks = data.tasks || [];
+  state.projects = data.projects || [];
   statuses = data.statuses?.length ? data.statuses : statuses;
   priorities = data.priorities?.length ? data.priorities : priorities;
   state.me = data.current_user || null;
@@ -173,6 +184,7 @@ function applyState(data) {
   render();
   if (state.me?.must_change_password && !els.passwordDialog.open) openPasswordDialog(true);
   if (els.usersDialog.open && state.me?.role === "admin") loadUsers();
+  if (els.projectsDialog.open) renderProjectsList();
 }
 
 function applyApp(app) {
@@ -208,6 +220,7 @@ function renderIdentity() {
   els.newTaskBtn.hidden = !me?.can_create;
   els.newTaskBtnTop.hidden = !me?.can_create;
   els.manageUsersBtn.hidden = me?.role !== "admin";
+  els.manageProjectsBtn.hidden = !me?.can_create;
 }
 
 function userById(id) {
@@ -231,19 +244,13 @@ function renderFilters() {
   els.assigneeFilter.innerHTML = options.map(([value, label]) =>
     `<option value="${escapeHtml(value)}" ${value === current ? "selected" : ""}>${escapeHtml(label)}</option>`
   ).join("");
-  // Project values are prefixed so a project can never collide with the two built-in choices.
+  // Project values are prefixed so a project id can never collide with the two built-in choices.
   const projectChoices = [["all", "All projects"], ["none", "No project"],
-    ...projectNames().map((name) => [`p:${name}`, name])];
+    ...state.projects.map((project) => [`p:${project.id}`, project.name])];
   const currentProject = projectChoices.some(([value]) => value === els.projectFilter.value) ? els.projectFilter.value : "all";
   els.projectFilter.innerHTML = projectChoices.map(([value, label]) =>
     `<option value="${escapeHtml(value)}" ${value === currentProject ? "selected" : ""}>${escapeHtml(label)}</option>`
   ).join("");
-  els.projectOptions.innerHTML = projectNames(true).map((name) => `<option value="${escapeHtml(name)}"></option>`).join("");
-}
-
-function projectNames(activeOnly = false) {
-  const names = new Set(state.tasks.filter((task) => task.project && !(activeOnly && task.archived)).map((task) => task.project));
-  return [...names].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
 }
 
 function renderCounts() {
@@ -455,8 +462,8 @@ function filteredTasks() {
     if (state.view === "unassigned" && task.assignee_id != null) return false;
     if (assignee === "unassigned" && task.assignee_id != null) return false;
     if (assignee !== "all" && assignee !== "unassigned" && String(task.assignee_id) !== assignee) return false;
-    if (project === "none" && task.project) return false;
-    if (project.startsWith("p:") && task.project !== project.slice(2)) return false;
+    if (project === "none" && task.project_id != null) return false;
+    if (project.startsWith("p:") && String(task.project_id) !== project.slice(2)) return false;
     if (!search) return true;
     const logText = (task.logs || []).map((log) => `${log.user} ${log.message}`).join(" ");
     const haystack = `${task.title} ${task.description} ${task.status} ${task.priority} ${task.project || ""} ${assigneeLabel(task)} ${task.modified_by} ${logText}`;
@@ -479,7 +486,10 @@ function openTaskDialog(task = null) {
   els.taskStatus.value = task?.status || statuses[0];
   els.taskPriority.value = task?.priority || "Normal";
   els.taskDescription.value = task?.description || "";
-  els.taskProject.value = task ? task.project || "" : projectFilterValue();
+  const projectId = String((task ? task.project_id : projectFilterValue()) ?? "");
+  els.taskProject.innerHTML = [["", "No project"], ...state.projects.map((project) => [String(project.id), project.name])]
+    .map(([value, label]) => `<option value="${escapeHtml(value)}" ${value === projectId ? "selected" : ""}>${escapeHtml(label)}</option>`)
+    .join("");
   els.taskDeadline.value = task?.deadline || "";
   const selected = task ? task.assignee_id : state.me?.id;
   const options = [["", "Unassigned"]];
@@ -502,7 +512,7 @@ function openTaskDialog(task = null) {
 // A new task starts in the project the board is filtered to, which is usually the one being worked on.
 function projectFilterValue() {
   const value = els.projectFilter.value || "";
-  return value.startsWith("p:") ? value.slice(2) : "";
+  return value.startsWith("p:") ? Number(value.slice(2)) : null;
 }
 
 function renderActivity(task) {
@@ -527,7 +537,7 @@ async function saveTask(event) {
     priority: els.taskPriority.value,
     assignee_id: els.taskAssignee.value ? Number(els.taskAssignee.value) : null,
     description: els.taskDescription.value,
-    project: els.taskProject.value,
+    project_id: els.taskProject.value ? Number(els.taskProject.value) : null,
     deadline: els.taskDeadline.value || null,
   };
   els.saveTaskBtn.disabled = true;
@@ -604,6 +614,82 @@ async function changePassword(event) {
   } catch (error) {
     if (error.status === 401) handleAuthError(error);
     else showError(els.passwordError, error.message);
+  }
+}
+
+// ---- projects ---------------------------------------------------------------------------
+
+function openProjectsDialog() {
+  showError(els.projectsError, "");
+  els.addProjectForm.reset();
+  renderProjectsList();
+  if (!els.projectsDialog.open) els.projectsDialog.showModal();
+  els.newProjectName.focus();
+}
+
+function renderProjectsList() {
+  // Live updates re-render this list, so keep any name someone is part-way through typing.
+  const typing = {};
+  els.projectsList.querySelectorAll("input[data-id]").forEach((input) => {
+    if (input.value !== input.defaultValue) typing[input.dataset.id] = input.value;
+  });
+  const focusedId = document.activeElement?.dataset?.id;
+  const counts = {};
+  state.tasks.forEach((task) => {
+    if (task.project_id != null && !task.archived) counts[task.project_id] = (counts[task.project_id] || 0) + 1;
+  });
+  els.projectsList.innerHTML = state.projects.length ? state.projects.map((project) => `
+    <form class="project-row" data-id="${project.id}">
+      <input data-id="${project.id}" value="${escapeHtml(project.name)}" maxlength="80" required aria-label="Project name">
+      <span class="hint">${counts[project.id] || 0} open task${counts[project.id] === 1 ? "" : "s"}</span>
+      <button type="submit" disabled>Rename</button>
+    </form>
+  `).join("") : `<div class="empty">No projects yet. Add the first one below.</div>`;
+  els.projectsList.querySelectorAll(".project-row").forEach((row) => {
+    const input = row.querySelector("input");
+    const button = row.querySelector("button");
+    const project = state.projects.find((item) => String(item.id) === row.dataset.id);
+    const sync = () => { button.disabled = !input.value.trim() || input.value.trim() === project.name; };
+    if (row.dataset.id in typing) input.value = typing[row.dataset.id];
+    sync();
+    input.addEventListener("input", sync);
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && input.value !== project.name) {
+        event.preventDefault();  // undo the edit instead of closing the dialog
+        input.value = project.name;
+        sync();
+      }
+    });
+    row.addEventListener("submit", (event) => {
+      event.preventDefault();
+      renameProject(project, input.value);
+    });
+    if (row.dataset.id === focusedId) input.focus();
+  });
+}
+
+async function addProject(event) {
+  event.preventDefault();
+  showError(els.projectsError, "");
+  try {
+    const data = await apiPost("/api/projects", { name: els.newProjectName.value });
+    els.addProjectForm.reset();
+    applyState(data.state);
+    showToast(`Project ${data.project.name} added.`, "ok");
+  } catch (error) {
+    if (!handleAuthError(error)) showError(els.projectsError, error.message);
+  }
+}
+
+async function renameProject(project, name) {
+  showError(els.projectsError, "");
+  try {
+    const data = await apiPost(`/api/projects/${project.id}`, { name });
+    els.projectsList.querySelector(`input[data-id="${project.id}"]`).defaultValue = data.project.name;
+    applyState(data.state);
+    showToast(`Project ${project.name} renamed to ${data.project.name}.`, "ok");
+  } catch (error) {
+    if (!handleAuthError(error)) showError(els.projectsError, error.message);
   }
 }
 

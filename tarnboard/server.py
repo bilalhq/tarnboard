@@ -66,6 +66,7 @@ CONTENT_TYPES = {
     ".ico": "image/x-icon",
 }
 TASK_PATH = re.compile(r"^/api/tasks/([0-9a-f]{32})(/archive)?$")
+PROJECT_PATH = re.compile(r"^/api/projects/(\d{1,9})$")
 USER_PATH = re.compile(r"^/api/admin/users/(\d{1,9})(/reset-password)?$")
 
 
@@ -307,6 +308,17 @@ class WebRequestHandler(BaseHTTPRequestHandler):
             else:
                 task = store.update_task(task_id, _task_fields(data), user)
             self._changed({"task": task}, user)
+        elif path == "/api/projects" or PROJECT_PATH.match(path):
+            user = self._require_user()
+            if not user["can_create"]:
+                raise ApiError(HTTPStatus.FORBIDDEN, "You do not have permission to add or rename projects.")
+            if match := PROJECT_PATH.match(path):
+                project = store.rename_project(int(match.group(1)), data.get("name"), user)
+                log.info("User %s renamed project %s to %s", user["username"], project["id"], project["name"])
+            else:
+                project = store.create_project(data.get("name"), user)
+                log.info("User %s added project %s", user["username"], project["name"])
+            self._changed({"project": project}, user)
         elif path == "/api/admin/users":
             admin = self._require_admin()
             password = auth.generate_password()
@@ -597,7 +609,7 @@ def _new_setup_code() -> str:
 
 
 def _task_fields(data: dict[str, Any]) -> dict[str, Any]:
-    allowed = ("title", "description", "status", "priority", "assignee_id", "project", "deadline", "base_updated_at")
+    allowed = ("title", "description", "status", "priority", "assignee_id", "project_id", "deadline", "base_updated_at")
     return {key: data[key] for key in allowed if key in data}
 
 

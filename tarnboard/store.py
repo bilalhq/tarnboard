@@ -82,12 +82,31 @@ MIGRATIONS: tuple[str, ...] = (
     ALTER TABLE tasks ADD COLUMN project TEXT NOT NULL DEFAULT '';
     ALTER TABLE tasks ADD COLUMN deadline TEXT;
     """,
+    # Projects become their own records so a rename reaches every task at once. tasks.project (free text in
+    # schema 2) is copied across and then left unused: SQLite cannot drop a column on every supported version.
+    """
+    CREATE TABLE projects (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        created_at REAL NOT NULL,
+        created_by TEXT NOT NULL DEFAULT ''
+    );
+    INSERT INTO projects (name, created_at)
+        SELECT MIN(project), MIN(created_at) FROM tasks WHERE project != '' GROUP BY project COLLATE NOCASE;
+    ALTER TABLE tasks ADD COLUMN project_id INTEGER REFERENCES projects(id);
+    UPDATE tasks SET project_id = (SELECT p.id FROM projects p WHERE p.name = tasks.project COLLATE NOCASE)
+        WHERE project != '';
+    """,
 )
 
 USER_COLUMNS = ("id", "username", "display_name", "role", "can_create", "active", "must_change_password", "created_at")
 TASK_COLUMNS = (
     "id", "title", "description", "status", "priority", "assignee_id", "created_at", "created_by",
-    "updated_at", "modified_by", "archived", "archived_at", "archived_by", "project", "deadline",
+    "updated_at", "modified_by", "archived", "archived_at", "archived_by", "project_id", "deadline",
+)
+# Each task row also carries its project's name, read through this join.
+TASK_SELECT = (
+    f"SELECT {', '.join('t.' + c for c in TASK_COLUMNS)}, p.name FROM tasks t LEFT JOIN projects p ON p.id = t.project_id"
 )
 
 
@@ -334,7 +353,7 @@ class TaskStore:
             ):
                 logs.setdefault(task_id, []).append({"at": at, "user": user, "action": action, "message": message})
             tasks = []
-            for row in self.db.execute(f"SELECT {', '.join(TASK_COLUMNS)} FROM tasks ORDER BY updated_at DESC"):
+            for row in self.db.execute(f"{TASK_SELECT} ORDER BY t.updated_at DESC"):
                 task = _task_from_row(row)
                 task["logs"] = logs.get(task["id"], [])
                 tasks.append(task)
@@ -342,11 +361,13 @@ class TaskStore:
                 {"id": user["id"], "display_name": user["display_name"], "active": user["active"]}
                 for user in self.list_users()
             ]
-        return {"users": users, "tasks": tasks, "statuses": list(STATUSES), "priorities": list(PRIORITIES)}
+            projects = self.list_projects()
+        return {"users": users, "tasks": tasks, "projects": projects, "statuses": list(STATUSES),
+                "priorities": list(PRIORITIES)}
 
     def get_task(self, task_id: str) -> dict[str, Any]:
         with self.lock:
-            row = self.db.execute(f"SELECT {', '.join(TASK_COLUMNS)} FROM tasks WHERE id = ?", (task_id,)).fetchone()
+            row = self.db.execute(f"{TASK_SELECT} WHERE t.id = ?", (task_id,)).fetchone()
         if not row:
             raise NotFoundError("Task was not found.")
         return _task_from_row(row)
@@ -371,7 +392,7 @@ class TaskStore:
                 "archived": False,
                 "archived_at": None,
                 "archived_by": "",
-                "project": values.get("project", ""),
+                "project_id": values.get("project_id"),
                 "deadline": values.get("deadline"),
             }
             self._backup_if_due()
@@ -468,11 +489,16 @@ class TaskStore:
                     if not row[0]:
                         raise ValidationError("Inactive users cannot be assigned new tasks.")
                 values["assignee_id"] = assignee_id
-        if "project" in fields:
-            project = " ".join(_text(fields["project"], "Project").split())
-            if len(project) > PROJECT_MAX:
-                raise ValidationError(f"Project must be at most {PROJECT_MAX} characters.")
-            values["project"] = project
+        if "project_id" in fields:
+            project_id = fields["project_id"]
+            if project_id in (None, ""):
+                values["project_id"] = None
+            else:
+                if isinstance(project_id, bool) or not isinstance(project_id, int) or not 0 < project_id <= MAX_ID:
+                    raise ValidationError("project_id must be a project id or null.")
+                if not self.db.execute("SELECT 1 FROM projects WHERE id = ?", (project_id,)).fetchone():
+                    raise ValidationError("The chosen project does not exist.")
+                values["project_id"] = project_id
         if "deadline" in fields:
             deadline = _text(fields["deadline"], "Deadline").strip()
             if deadline:
@@ -500,9 +526,10 @@ class TaskStore:
                 f"Assignee changed from {self._user_label(current['assignee_id'])} "
                 f"to {self._user_label(values['assignee_id'])}."
             )
-        if "project" in values and values["project"] != current["project"]:
+        if "project_id" in values and values["project_id"] != current["project_id"]:
             messages.append(
-                f"Project changed from {current['project'] or 'No project'} to {values['project'] or 'No project'}."
+                f"Project changed from {self._project_label(current['project_id'])} "
+                f"to {self._project_label(values['project_id'])}."
             )
         if "deadline" in values and values["deadline"] != current["deadline"]:
             messages.append(
@@ -510,6 +537,12 @@ class TaskStore:
                 f"to {values['deadline'] or 'No deadline'}."
             )
         return messages
+
+    def _project_label(self, project_id: int | None) -> str:
+        if project_id is None:
+            return "No project"
+        row = self.db.execute("SELECT name FROM projects WHERE id = ?", (project_id,)).fetchone()
+        return row[0] if row else "Unknown project"
 
     def _user_label(self, user_id: int | None) -> str:
         if user_id is None:
@@ -522,6 +555,54 @@ class TaskStore:
             "INSERT INTO task_logs (task_id, at, user_id, user, action, message) VALUES (?, ?, ?, ?, ?, ?)",
             (task_id, at, actor["id"], actor["display_name"], action, message),
         )
+
+    # ---- projects --------------------------------------------------------------------------
+
+    def list_projects(self) -> list[dict[str, Any]]:
+        with self.lock:
+            rows = self.db.execute("SELECT id, name FROM projects").fetchall()
+        return sorted(({"id": row[0], "name": row[1]} for row in rows), key=lambda project: project["name"].lower())
+
+    def get_project(self, project_id: int) -> dict[str, Any]:
+        with self.lock:
+            row = self.db.execute("SELECT id, name FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if not row:
+            raise NotFoundError("Project was not found.")
+        return {"id": row[0], "name": row[1]}
+
+    def create_project(self, name: Any, actor: dict[str, Any]) -> dict[str, Any]:
+        name = _clean_project_name(name)
+        with self.lock:
+            self._check_project_name_free(name, except_id=None)
+            self._backup_if_due()
+            with self._transaction():
+                cursor = self.db.execute(
+                    "INSERT INTO projects (name, created_at, created_by) VALUES (?, ?, ?)",
+                    (name, self.clock(), actor["display_name"]),
+                )
+            return self.get_project(cursor.lastrowid)
+
+    def rename_project(self, project_id: int, name: Any, actor: dict[str, Any]) -> dict[str, Any]:
+        """Rename a project; its tasks follow because they point at the project, not at its name."""
+        name = _clean_project_name(name)
+        with self.lock:
+            current = self.get_project(project_id)
+            if name == current["name"]:
+                return current
+            self._check_project_name_free(name, except_id=project_id)
+            now = self.clock()
+            self._backup_if_due()
+            with self._transaction():
+                self.db.execute("UPDATE projects SET name = ? WHERE id = ?", (name, project_id))
+                task_ids = [row[0] for row in self.db.execute("SELECT id FROM tasks WHERE project_id = ?", (project_id,))]
+                for task_id in task_ids:
+                    self._log(task_id, actor, "updated", f"Project {current['name']} renamed to {name}.", now)
+            return self.get_project(project_id)
+
+    def _check_project_name_free(self, name: str, except_id: int | None) -> None:
+        row = self.db.execute("SELECT id, name FROM projects WHERE name = ?", (name,)).fetchone()
+        if row and row[0] != except_id:
+            raise ValidationError(f"There is already a project called {row[1]}.")
 
     # ---- backups ---------------------------------------------------------------------------
 
@@ -594,6 +675,15 @@ def _clean_display_name(value: Any) -> str:
     return name
 
 
+def _clean_project_name(value: Any) -> str:
+    name = " ".join(_text(value, "Project name").split())
+    if not name:
+        raise ValidationError("Project name is required.")
+    if len(name) > PROJECT_MAX:
+        raise ValidationError(f"Project name must be at most {PROJECT_MAX} characters.")
+    return name
+
+
 def _user_from_row(row: tuple) -> dict[str, Any]:
     user = dict(zip(USER_COLUMNS, row))
     for flag in ("can_create", "active", "must_change_password"):
@@ -603,5 +693,6 @@ def _user_from_row(row: tuple) -> dict[str, Any]:
 
 def _task_from_row(row: tuple) -> dict[str, Any]:
     task = dict(zip(TASK_COLUMNS, row))
+    task["project"] = row[len(TASK_COLUMNS)] or ""
     task["archived"] = bool(task["archived"])
     return task

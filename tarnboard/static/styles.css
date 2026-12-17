@@ -453,6 +453,25 @@ dialog::backdrop { background: rgba(10, 20, 35, 0.45); }
   gap: 12px;
 }
 .form-grid.two { grid-template-columns: 2fr 1fr; }
+.projects-list {
+  display: grid;
+  gap: 8px;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+.project-row, .add-project {
+  display: grid;
+  grid-template-columns: 1fr 92px auto;
+  align-items: center;
+  gap: 10px;
+}
+.add-project {
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.project-row .hint { white-space: nowrap; }
 
 .empty {
   color: var(--muted);

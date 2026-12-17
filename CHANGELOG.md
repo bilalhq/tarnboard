@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Projects are now a list you manage. Use **Projects** in the sidebar to add a project before any task uses it, or
+  to rename one: every task in it follows, and each task's activity log records the rename. Adding and renaming
+  projects needs the permission to create tasks.
+- The task dialog picks the project from that list instead of taking free text.
+- Projects already typed on tasks in 1.1.0 become entries in the list on first start; names that differ only in
+  upper and lower case become one project.
+
 ## 1.1.0
 
 - Tasks have an optional project and an optional deadline. Cards show both; deadlines turn amber when they are

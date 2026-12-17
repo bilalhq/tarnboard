@@ -30,6 +30,7 @@
         <button class="view" data-view="unassigned">Unassigned <span id="countUnassigned">0</span></button>
         <button class="view" data-view="archive">Archive <span id="countArchived">0</span></button>
       </nav>
+      <button id="manageProjectsBtn" class="full" type="button" hidden>Projects</button>
       <button id="manageUsersBtn" class="full" type="button" hidden>Manage users</button>
       <div class="server-card">
         <div id="syncState" class="sync live">Connecting...</div>
@@ -78,11 +79,9 @@
         <label>Assignee<select id="taskAssignee"></select></label>
       </div>
       <div class="form-grid two">
-        <label>Project<input id="taskProject" maxlength="80" list="projectOptions" autocomplete="off"
-          placeholder="No project"></label>
+        <label>Project<select id="taskProject"></select></label>
         <label>Deadline<input id="taskDeadline" type="date"></label>
       </div>
-      <datalist id="projectOptions"></datalist>
       <label>Description<textarea id="taskDescription" rows="6" maxlength="10000"></textarea></label>
       <div class="dialog-actions">
         <button type="button" id="archiveTaskBtn" class="danger">Archive</button>
@@ -113,6 +112,21 @@
         <button type="submit" class="primary">Change password</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="projectsDialog">
+    <div class="task-form">
+      <div class="dialog-head">
+        <h2>Projects</h2>
+        <button type="button" id="closeProjectsDialog" class="icon-btn" aria-label="Close">x</button>
+      </div>
+      <p id="projectsError" class="form-error" role="alert" hidden></p>
+      <div id="projectsList" class="projects-list"></div>
+      <form id="addProjectForm" class="add-project">
+        <label>New project<input id="newProjectName" required maxlength="80" autocomplete="off"></label>
+        <button type="submit" class="primary">Add project</button>
+      </form>
+    </div>
   </dialog>
 
   <dialog id="usersDialog" class="wide">
